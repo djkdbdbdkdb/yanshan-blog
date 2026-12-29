@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "Post": {
+      "title": "Blog Essay & Garden Note",
+      "description": "Published essay or digital garden note with Markdown body, tags, maturity stage, and server-managed reaction counters.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the author", "maxLength": 128 },
+        "authorName": { "type": "string", "description": "Display name of the author", "maxLength": 80 },
+        "isPublic": { "type": "boolean", "description": "Whether the essay is publicly readable" },
+        "title": { "type": "string", "description": "Essay headline", "maxLength": 180 },
+        "subtitle": { "type": "string", "description": "Optional subtitle or deck", "maxLength": 360 },
+        "date": { "type": "string", "description": "ISO publication date YYYY-MM-DD", "maxLength": 20 },
+        "updated": { "type": "string", "description": "ISO last updated date YYYY-MM-DD", "maxLength": 20 },
+        "category": { "type": "string", "description": "Editorial category", "maxLength": 40 },
+        "series": { "type": "string", "description": "Optional series name", "maxLength": 80 },
+        "maturity": { "type": "string", "description": "Garden stage: seedling, budding, or evergreen", "maxLength": 20 },
+        "pinned": { "type": "boolean", "description": "Admin-pinned flag" },
+        "featured": { "type": "boolean", "description": "Admin-featured lead essay flag" },
+        "coverKey": { "type": "string", "description": "Cover illustration identifier", "maxLength": 60 },
+        "coverCaption": { "type": "string", "description": "Cover caption text", "maxLength": 240 },
+        "tags": { "type": "array", "description": "Up to 12 topic tags" },
+        "tldr": { "type": "string", "description": "Executive summary", "maxLength": 600 },
+        "content": { "type": "string", "description": "Markdown body with WikiLinks and sidenotes", "maxLength": 60000 },
+        "sidenotesJson": { "type": "string", "description": "Serialized JSON map of sidenote definitions", "maxLength": 8000 },
+        "views": { "type": "number", "description": "Read view counter" },
+        "fireCount": { "type": "number", "description": "Server-managed fire reaction counter" },
+        "bulbCount": { "type": "number", "description": "Server-managed bulb reaction counter" },
+        "heartCount": { "type": "number", "description": "Server-managed heart reaction counter" },
+        "coffeeCount": { "type": "number", "description": "Server-managed tea/coffee reaction counter" },
+        "mindCount": { "type": "number", "description": "Server-managed mindblown reaction counter" },
+        "createdAt": { "type": "string", "description": "Firestore server timestamp" }
+      },
+      "required": [
+        "ownerId", "authorName", "isPublic", "title", "subtitle", "date", "updated",
+        "category", "series", "maturity", "pinned", "featured", "coverKey", "coverCaption",
+        "tags", "tldr", "content", "sidenotesJson", "views",
+        "fireCount", "bulbCount", "heartCount", "coffeeCount", "mindCount", "createdAt"
+      ]
+    },
+    "Memo": {
+      "title": "Short Field Note / Spark",
+      "description": "Short microblog spark note in the Memos stream.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Creator UID", "maxLength": 128 },
+        "authorName": { "type": "string", "description": "Creator display name", "maxLength": 80 },
+        "isPublic": { "type": "boolean", "description": "Public visibility flag" },
+        "date": { "type": "string", "description": "Display date-time string", "maxLength": 24 },
+        "mood": { "type": "string", "description": "Mood badge label", "maxLength": 30 },
+        "tags": { "type": "array", "description": "Up to 8 short tags" },
+        "text": { "type": "string", "description": "Memo body text", "maxLength": 2000 },
+        "likesCount": { "type": "number", "description": "Server-managed like counter" },
+        "createdAt": { "type": "string", "description": "Firestore server timestamp" }
+      },
+      "required": ["ownerId", "authorName", "isPublic", "date", "mood", "tags", "text", "likesCount", "createdAt"]
+    },
+    "Comment": {
+      "title": "Essay Discussion Comment",
+      "description": "Reader comment or threaded reply attached to a postId.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "description": "Target Post document ID", "maxLength": 128 },
+        "parentId": { "type": "string", "description": "Optional parent comment ID for replies", "maxLength": 128 },
+        "ownerId": { "type": "string", "description": "Commenter UID", "maxLength": 128 },
+        "author": { "type": "string", "description": "Commenter display name", "maxLength": 80 },
+        "site": { "type": "string", "description": "Optional personal site note", "maxLength": 200 },
+        "isOwner": { "type": "boolean", "description": "True only when posted by blog admin" },
+        "isPublic": { "type": "boolean", "description": "Public visibility flag" },
+        "date": { "type": "string", "description": "Display timestamp", "maxLength": 24 },
+        "text": { "type": "string", "description": "Comment text", "maxLength": 3000 },
+        "likesCount": { "type": "number", "description": "Server-managed like counter" },
+        "createdAt": { "type": "string", "description": "Firestore server timestamp" }
+      },
+      "required": ["postId", "parentId", "ownerId", "author", "site", "isOwner", "isPublic", "date", "text", "likesCount", "createdAt"]
+    },
+    "GuestbookEntry": {
+      "title": "Guestbook Sticky Note",
+      "description": "Visitor note with custom 2-character cinnabar seal stamp.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Visitor UID", "maxLength": 128 },
+        "author": { "type": "string", "description": "Visitor display name", "maxLength": 80 },
+        "stamp": { "type": "string", "description": "1-4 character seal inscription", "maxLength": 8 },
+        "isPublic": { "type": "boolean", "description": "Public visibility flag" },
+        "date": { "type": "string", "description": "ISO date YYYY-MM-DD", "maxLength": 24 },
+        "message": { "type": "string", "description": "Guestbook greeting", "maxLength": 1500 },
+        "createdAt": { "type": "string", "description": "Firestore server timestamp" }
+      },
+      "required": ["ownerId", "author", "stamp", "isPublic", "date", "message", "createdAt"]
+    },
+    "Highlight": {
+      "title": "Private Reader Highlight & Bookmark",
+      "description": "Strictly private per-user highlighted passage, margin note, or saved post bookmark.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Reader UID (strictly private)", "maxLength": 128 },
+        "postId": { "type": "string", "description": "Referenced Post ID", "maxLength": 128 },
+        "kind": { "type": "string", "description": "highlight or bookmark", "maxLength": 20 },
+        "quote": { "type": "string", "description": "Selected passage text", "maxLength": 1000 },
+        "note": { "type": "string", "description": "Private margin annotation", "maxLength": 2000 },
+        "date": { "type": "string", "description": "Display date string", "maxLength": 24 },
+        "createdAt": { "type": "string", "description": "Firestore server timestamp" }
+      },
+      "required": ["ownerId", "postId", "kind", "quote", "note", "date", "createdAt"]
+    },
+    "PostReaction": {
+      "title": "Server-Managed Reaction Receipt",
+      "description": "Per-user reaction receipt written exclusively by backend Admin SDK after ID token verification.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Voter UID", "maxLength": 128 },
+        "postId": { "type": "string", "description": "Target Post ID", "maxLength": 128 },
+        "targetType": { "type": "string", "description": "post, memo, or comment", "maxLength": 20 },
+        "reactionKey": { "type": "string", "description": "fire, bulb, heart, coffee, mind, or like", "maxLength": 20 },
+        "createdAt": { "type": "string", "description": "Firestore server timestamp" }
+      },
+      "required": ["ownerId", "postId", "targetType", "reactionKey", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/posts/{postId}": {
+      "schema": "Post",
+      "description": "Public blog essays and digital garden notes"
+    },
+    "/memos/{memoId}": {
+      "schema": "Memo",
+      "description": "Public microblog spark notes"
+    },
+    "/comments/{commentId}": {
+      "schema": "Comment",
+      "description": "Public essay comments and replies"
+    },
+    "/guestbook/{entryId}": {
+      "schema": "GuestbookEntry",
+      "description": "Public cinnabar-stamped guestbook notes"
+    },
+    "/highlights/{highlightId}": {
+      "schema": "Highlight",
+      "description": "Private owner-only text highlights, margin notes, and saved bookmarks"
+    },
+    "/post_reactions/{reactionId}": {
+      "schema": "PostReaction",
+      "description": "Server-owned reaction and like tracking records readable by their owner"
+    }
+  }
+}

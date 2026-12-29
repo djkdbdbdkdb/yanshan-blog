@@ -1,0 +1,286 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection posts/{postId}: ownerId (string <=128, immutable), authorName (string 1..80), isPublic (bool), title (string 1..180), subtitle (string <=360), date (string 8..20), updated (string 8..20), category (string 1..40), series (string <=80), maturity (string in ['seedling','budding','evergreen']), pinned (bool, admin-only), featured (bool, admin-only), coverKey (string 1..60), coverCaption (string <=240), tags (list <=12), tldr (string <=600), content (string 1..60000), sidenotesJson (string 2..8000), views/fireCount/bulbCount/heartCount/coffeeCount/mindCount (int >=0, server-managed), createdAt (timestamp, immutable).
+// - Collection memos/{memoId}: ownerId (string <=128, immutable), authorName (string 1..80), isPublic (bool), date (string 8..24), mood (string 1..30), tags (list <=8), text (string 1..2000), likesCount (int >=0, server-managed), createdAt (timestamp, immutable).
+// - Collection comments/{commentId}: postId (string 1..128, immutable FK -> posts), parentId (string <=128, immutable), ownerId (string <=128, immutable), author (string 1..80), site (string <=200), isOwner (bool, admin-only true, immutable), isPublic (bool), date (string 8..24), text (string 1..3000), likesCount (int >=0, server-managed), createdAt (timestamp, immutable).
+// - Collection guestbook/{entryId}: ownerId (string <=128, immutable), author (string 1..80), stamp (string 1..8), isPublic (bool), date (string 8..24), message (string 1..1500), createdAt (timestamp, immutable).
+// - Collection highlights/{highlightId}: ownerId (string <=128, immutable), postId (string 1..128, immutable FK -> posts), kind (string in ['highlight','bookmark'], immutable), quote (string <=1000), note (string <=2000), date (string 8..24), createdAt (timestamp, immutable).
+// - Collection post_reactions/{reactionId}: server-owned receipts (ownerId, postId, targetType, reactionKey, createdAt).
+//
+// Access Matrix:
+// - posts: get/list -> signed-in (isPublic == true || ownerId == auth.uid); create -> signed-in (ownerId == auth.uid, counters == 0, views == 1, pinned/featured false unless admin); update -> owner or admin (counters/ownerId/createdAt immutable, pinned/featured immutable unless admin); delete -> owner or admin.
+// - memos: get/list -> signed-in (isPublic == true || ownerId == auth.uid); create -> signed-in (ownerId == auth.uid, likesCount == 0); update -> owner (ownerId/likesCount/createdAt immutable); delete -> owner or admin.
+// - comments: get/list -> signed-in (isPublic == true || ownerId == auth.uid); create -> signed-in (ownerId == auth.uid, post exists, likesCount == 0, isOwner false unless admin); update -> owner (ownerId/postId/parentId/isOwner/likesCount/createdAt immutable); delete -> owner or admin.
+// - guestbook: get/list -> signed-in (isPublic == true || ownerId == auth.uid); create -> signed-in (ownerId == auth.uid); update -> owner (ownerId/createdAt immutable); delete -> owner or admin.
+// - highlights: get/list/create/update/delete -> strictly owner-only (ownerId == auth.uid).
+// - post_reactions: get/list -> owner-only (ownerId == auth.uid); create/update/delete -> server Admin SDK only (false).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'zihaoxing92@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNonNegInt(val) {
+      return val is int && val >= 0;
+    }
+
+    function isValidPost(data) {
+      return hasRequiredFields([
+          'ownerId', 'authorName', 'isPublic', 'title', 'subtitle', 'date', 'updated',
+          'category', 'series', 'maturity', 'pinned', 'featured', 'coverKey', 'coverCaption',
+          'tags', 'tldr', 'content', 'sidenotesJson', 'views',
+          'fireCount', 'bulbCount', 'heartCount', 'coffeeCount', 'mindCount', 'createdAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'authorName', 'isPublic', 'title', 'subtitle', 'date', 'updated',
+          'category', 'series', 'maturity', 'pinned', 'featured', 'coverKey', 'coverCaption',
+          'tags', 'tldr', 'content', 'sidenotesJson', 'views',
+          'fireCount', 'bulbCount', 'heartCount', 'coffeeCount', 'mindCount', 'createdAt'
+        ])
+        && isBoundedString(data.ownerId, 1, 128)
+        && isBoundedString(data.authorName, 1, 80)
+        && data.isPublic is bool
+        && isBoundedString(data.title, 1, 180)
+        && isBoundedString(data.subtitle, 0, 360)
+        && isBoundedString(data.date, 8, 20)
+        && isBoundedString(data.updated, 8, 20)
+        && isBoundedString(data.category, 1, 40)
+        && isBoundedString(data.series, 0, 80)
+        && (data.maturity == 'seedling' || data.maturity == 'budding' || data.maturity == 'evergreen')
+        && data.pinned is bool
+        && data.featured is bool
+        && isBoundedString(data.coverKey, 1, 60)
+        && isBoundedString(data.coverCaption, 0, 240)
+        && data.tags is list && data.tags.size() <= 12
+        && isBoundedString(data.tldr, 0, 600)
+        && isBoundedString(data.content, 1, 60000)
+        && isBoundedString(data.sidenotesJson, 2, 8000)
+        && isNonNegInt(data.views)
+        && isNonNegInt(data.fireCount)
+        && isNonNegInt(data.bulbCount)
+        && isNonNegInt(data.heartCount)
+        && isNonNegInt(data.coffeeCount)
+        && isNonNegInt(data.mindCount)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMemo(data) {
+      return hasRequiredFields([
+          'ownerId', 'authorName', 'isPublic', 'date', 'mood', 'tags', 'text', 'likesCount', 'createdAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'authorName', 'isPublic', 'date', 'mood', 'tags', 'text', 'likesCount', 'createdAt'
+        ])
+        && isBoundedString(data.ownerId, 1, 128)
+        && isBoundedString(data.authorName, 1, 80)
+        && data.isPublic is bool
+        && isBoundedString(data.date, 8, 24)
+        && isBoundedString(data.mood, 1, 30)
+        && data.tags is list && data.tags.size() <= 8
+        && isBoundedString(data.text, 1, 2000)
+        && isNonNegInt(data.likesCount)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidComment(data) {
+      return hasRequiredFields([
+          'postId', 'parentId', 'ownerId', 'author', 'site', 'isOwner', 'isPublic', 'date', 'text', 'likesCount', 'createdAt'
+        ])
+        && hasOnlyAllowedFields([
+          'postId', 'parentId', 'ownerId', 'author', 'site', 'isOwner', 'isPublic', 'date', 'text', 'likesCount', 'createdAt'
+        ])
+        && isBoundedString(data.postId, 1, 128)
+        && isBoundedString(data.parentId, 0, 128)
+        && isBoundedString(data.ownerId, 1, 128)
+        && isBoundedString(data.author, 1, 80)
+        && isBoundedString(data.site, 0, 200)
+        && data.isOwner is bool
+        && data.isPublic is bool
+        && isBoundedString(data.date, 8, 24)
+        && isBoundedString(data.text, 1, 3000)
+        && isNonNegInt(data.likesCount)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGuestbookEntry(data) {
+      return hasRequiredFields([
+          'ownerId', 'author', 'stamp', 'isPublic', 'date', 'message', 'createdAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'author', 'stamp', 'isPublic', 'date', 'message', 'createdAt'
+        ])
+        && isBoundedString(data.ownerId, 1, 128)
+        && isBoundedString(data.author, 1, 80)
+        && isBoundedString(data.stamp, 1, 8)
+        && data.isPublic is bool
+        && isBoundedString(data.date, 8, 24)
+        && isBoundedString(data.message, 1, 1500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidHighlight(data) {
+      return hasRequiredFields([
+          'ownerId', 'postId', 'kind', 'quote', 'note', 'date', 'createdAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'postId', 'kind', 'quote', 'note', 'date', 'createdAt'
+        ])
+        && isBoundedString(data.ownerId, 1, 128)
+        && isBoundedString(data.postId, 1, 128)
+        && (
+          (data.kind == 'highlight' && isBoundedString(data.quote, 1, 1000) && isBoundedString(data.note, 0, 2000))
+          || (data.kind == 'bookmark' && isBoundedString(data.quote, 0, 0) && isBoundedString(data.note, 0, 0))
+        )
+        && isBoundedString(data.date, 8, 24)
+        && data.createdAt is timestamp;
+    }
+
+    match /posts/{postId} {
+      allow get, list: if isAuthenticated()
+        && (resource.data.isPublic == true || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidPost(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.views == 1
+        && request.resource.data.fireCount == 0
+        && request.resource.data.bulbCount == 0
+        && request.resource.data.heartCount == 0
+        && request.resource.data.coffeeCount == 0
+        && request.resource.data.mindCount == 0
+        && (request.resource.data.pinned == false || isAdmin())
+        && (request.resource.data.featured == false || isAdmin());
+
+      allow update: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid || isAdmin())
+        && isValidPost(request.resource.data)
+        && areImmutableFieldsUnchanged([
+          'ownerId', 'createdAt', 'views',
+          'fireCount', 'bulbCount', 'heartCount', 'coffeeCount', 'mindCount'
+        ])
+        && (isAdmin() || areImmutableFieldsUnchanged(['pinned', 'featured']));
+
+      allow delete: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /memos/{memoId} {
+      allow get, list: if isAuthenticated()
+        && (resource.data.isPublic == true || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidMemo(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.likesCount == 0;
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidMemo(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'likesCount', 'createdAt']);
+
+      allow delete: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /comments/{commentId} {
+      allow get, list: if isAuthenticated()
+        && (resource.data.isPublic == true || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidComment(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.likesCount == 0
+        && (request.resource.data.isOwner == false || isAdmin())
+        && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId))
+        && (
+          request.resource.data.parentId == ''
+          || (
+            exists(/databases/$(database)/documents/comments/$(request.resource.data.parentId))
+            && get(/databases/$(database)/documents/comments/$(request.resource.data.parentId)).data.postId == request.resource.data.postId
+          )
+        );
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidComment(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'postId', 'parentId', 'isOwner', 'likesCount', 'createdAt']);
+
+      allow delete: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /guestbook/{entryId} {
+      allow get, list: if isAuthenticated()
+        && (resource.data.isPublic == true || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidGuestbookEntry(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidGuestbookEntry(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+
+      allow delete: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /highlights/{highlightId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidHighlight(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId))
+        && (
+          request.resource.data.kind == 'highlight'
+          || highlightId == 'bm_' + request.auth.uid + '_' + request.resource.data.postId
+        );
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidHighlight(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'postId', 'kind', 'createdAt']);
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /post_reactions/{reactionId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+  }
+}

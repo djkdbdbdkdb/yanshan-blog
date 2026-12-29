@@ -1,0 +1,21 @@
+{
+  "name": "yanshan-blog",
+  "version": "2.0.0",
+  "private": true,
+  "description": "砚山手记 — 独立数字书房与常青花园",
+  "scripts": {
+    "build": "esbuild js/cloud-client.js --bundle --format=iife --outfile=js/cloud-bundle.js --minify",
+    "lint:rules": "eslint firestore.rules",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase": "^11.4.0",
+    "firebase-admin": "^13.2.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "0.0.2",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.0.0"
+  }
+}
