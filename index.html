@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>砚山手记 — 手搓代码、慢阅读与常青数字花园</title>
+  <meta name="description" content="一间用原生 HTML、CSS 与 JavaScript 亲手打磨的独立博客与数字花园：包含双向链接知识图谱、页边旁注、代码在线运行、划词金句海报生成、Web Audio 雨声伴读台与内置 Markdown 写作工作台。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23c84b28'/%3E%3Crect x='5' y='5' width='54' height='54' rx='7' fill='none' stroke='%23f8f4ec' stroke-width='2.5'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='serif' font-weight='700' font-size='32' fill='%23f8f4ec'%3E砚%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/index.css" />
+</head>
+<body>
+  <div id="blog-app" class="blog-shell" data-theme="paper" data-font="serif" data-width="normal" data-zen="false" data-spotlight="false">
+    <!-- Subtle Cotton Paper Grain -->
+    <div class="paper-grain" aria-hidden="true"></div>
+
+    <!-- Top Reading Progress Indicator -->
+    <div class="reading-progress-track" aria-hidden="true">
+      <div id="reading-progress-bar" class="reading-progress-bar"></div>
+    </div>
+
+    <!-- Floating Exit Button for Zen Reading Mode -->
+    <button type="button" id="btn-exit-zen" class="btn zen-exit-btn">退出禅读模式 (Esc)</button>
+
+    <!-- Editorial Masthead & Navigation -->
+    <header class="site-header">
+      <div class="container">
+        <div class="masthead-top">
+          <div class="masthead-almanac">
+            <span>丙午年冬月 · 冬至二候</span>
+            <span class="almanac-divider">|</span>
+            <span>杭州西溪 · 书斋灯火在线</span>
+          </div>
+          <div class="masthead-actions">
+            <button type="button" id="btn-random-post" class="icon-btn" title="随机抽选一篇文章展卷 (R)">🎲 随机漫游</button>
+            <button type="button" id="btn-open-stats" class="icon-btn" title="查看站点统计与导出 RSS">📡 统计 / RSS</button>
+            <button type="button" id="btn-open-shortcuts" class="icon-btn" title="查看键盘快捷键 (?)">⌨ 快捷键</button>
+            <div class="theme-switcher" role="group" aria-label="切换纸张与阅读主题">
+              <button type="button" class="theme-dot is-active" data-set-theme="paper" title="晨曦纸本"></button>
+              <button type="button" class="theme-dot" data-set-theme="sepia" title="羊皮古卷"></button>
+              <button type="button" class="theme-dot" data-set-theme="sage" title="墨韵护眼"></button>
+              <button type="button" class="theme-dot" data-set-theme="night" title="曜石暗夜"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="masthead-main">
+          <button type="button" id="brand-home-btn" class="brand-lockup" title="返回首页（连击三次印章有彩蛋）">
+            <span class="cinnabar-seal" aria-hidden="true">砚山</span>
+            <span class="brand-title-group">
+              <span class="brand-name">砚山手记</span>
+              <span class="brand-tagline">手搓代码 · 慢阅读 · 常青数字花园</span>
+            </span>
+          </button>
+
+          <nav class="primary-nav" aria-label="主导航">
+            <button type="button" id="nav-tab-home" class="nav-tab is-active" data-nav="home">
+              文章 <span id="nav-count-posts" class="nav-count">6</span>
+            </button>
+            <button type="button" id="nav-tab-garden" class="nav-tab" data-nav="garden">花园图谱</button>
+            <button type="button" id="nav-tab-memos" class="nav-tab" data-nav="memos">
+              碎碎念 <span id="nav-count-memos" class="nav-count">4</span>
+            </button>
+            <button type="button" id="nav-tab-archive" class="nav-tab" data-nav="archive">归档与此刻</button>
+            <button type="button" id="nav-tab-community" class="nav-tab" data-nav="community">留言与友链</button>
+            <button type="button" id="nav-tab-studio" class="nav-tab" data-nav="studio">✎ 写文章</button>
+          </nav>
+
+          <button type="button" id="btn-open-cmd" class="icon-btn" title="全局搜索与命令面板">
+            <span>搜索 / 命令</span>
+            <span class="kbd-hint">⌘K</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic Main Stage -->
+    <main class="container main-stage" id="main-stage"></main>
+
+    <!-- Footer Colophon -->
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong>砚山手记</strong> · 纯手搓原生 HTML / CSS / Canvas / Web Audio 构建 · 知识共享 CC BY-NC-SA 4.0
+        </div>
+        <div style="display:flex;gap:14px;align-items:center;">
+          <span>按 <kbd class="kbd-hint">⌘K</kbd> 呼出百宝箱</span>
+          <span>三击左上角「砚山」朱砂印解锁彩蛋</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Floating Text Selection Action Toolbar -->
+    <div id="selection-popover" class="selection-popover" role="toolbar" aria-label="划词工具栏">
+      <button type="button" id="sel-btn-highlight" class="sel-btn">🖍 荧光摘录</button>
+      <button type="button" id="sel-btn-poster" class="sel-btn">🖼 金句海报</button>
+      <button type="button" id="sel-btn-copy" class="sel-btn">📋 复制引用</button>
+    </div>
+
+    <!-- Ambient Web Audio Soundscape Mixer & Companion Pomodoro Dock -->
+    <div id="ambient-dock" class="ambient-dock">
+      <div id="ambient-panel" class="ambient-panel" role="dialog" aria-label="书斋伴读音景与番茄钟">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="font-family:var(--font-serif);font-size:14.5px;">书斋伴读音景合成器</strong>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btn-sound-preset" class="btn" style="padding:2px 8px;font-size:11px;">冬夜配比</button>
+            <button type="button" id="btn-sound-mute" class="btn" style="padding:2px 8px;font-size:11px;">静音</button>
+          </div>
+        </div>
+        <div style="font-size:11.5px;color:var(--ink-muted);margin-bottom:8px;">基于 Web Audio 实时滤波合成，零外部音频依赖</div>
+        <div class="sound-track-row">
+          <span>🌧 雨落窗台</span>
+          <input type="range" id="slider-rain" min="0" max="100" value="0" />
+        </div>
+        <div class="sound-track-row">
+          <span>🔥 深夜篝火</span>
+          <input type="range" id="slider-fire" min="0" max="100" value="0" />
+        </div>
+        <div class="sound-track-row">
+          <span>🌲 书斋松风</span>
+          <input type="range" id="slider-wind" min="0" max="100" value="0" />
+        </div>
+
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-hairline);display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <div style="font-size:11.5px;color:var(--ink-muted);">伴读番茄钟</div>
+            <div id="pomo-readout" style="font-family:var(--font-mono);font-size:18px;font-weight:700;">25:00</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btn-pomo-toggle" class="btn btn-primary" style="padding:5px 10px;">开始专注</button>
+            <button type="button" id="btn-pomo-reset" class="btn" style="padding:5px 9px;">重置</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-toggle-ambient" class="ambient-pill-trigger">
+        <span>🎧 伴读音景</span>
+        <span style="font-family:var(--font-mono);opacity:0.8;">25:00</span>
+      </button>
+    </div>
+
+    <!-- Command Palette Modal (⌘K) -->
+    <div id="cmd-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="全局命令面板">
+      <div class="modal-dialog">
+        <input type="text" id="cmd-search-input" class="cmd-input" placeholder="输入关键词检索全文、闪念，或执行动作（↑↓ 选择，Enter 执行）..." />
+        <div id="cmd-results-list" class="cmd-results"></div>
+      </div>
+    </div>
+
+    <!-- Generic Modal (Quote Poster / Analytics & RSS / Shortcuts / Lightbox / Tea Tip Jar) -->
+    <div id="generic-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+      <div id="generic-modal-body" class="modal-dialog"></div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+  </div>
+
+  <script src="./js/assets.local.js"></script>
+  <script src="./js/data.js"></script>
+  <script src="./js/markdown.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/graph.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
